@@ -538,10 +538,13 @@ class ParticleClass:
     def boxcollision(self):
         if abs(self.r[0]) + self.R > Box_length: 
             self.v[0] = -self.v[0]                                  # Omdraaien van de snelheid
-            self.r[0] = np.sign(self.r[0]) * (Box_length - self.R)  # Zet terug net binnen box                 
+            self.r[0] = np.sign(self.r[0]) * (Box_length - self.R)  # Zet terug net binnen box   
+            counter += 1
         if abs(self.r[1]) + self.R > Box_length: 
             self.v[1] = -self.v[1]     
             self.r[1] = np.sign(self.r[1]) * (Box_length - self.R) 
+            counter += 1
+        return counter
             
     @property
     def momentum(self):
@@ -573,7 +576,7 @@ for i in range(N-1):
     pos = Box_length_0*np.random.uniform(-1,1,2)
     particles.append(ParticleClass(m=1.0, v=[vx, vy], r = pos, R=.5,c='blue')) 
 
-particles.append(ParticleClass(m=20.0, v=[0, 0], r = [0, 0], R=.5,c='red')) 
+particles.append(ParticleClass(m=20.0, v=[0, 0], r = [0, 0], R=.5,c='red')) #creeerd een particle met massa=20 v=(0,0) op (0,0) met radius 0.5 en de kleurblauw deze wordt dan toegevoegd aan de de particles array
 
 ```
 
@@ -608,9 +611,9 @@ plt.ylim(-Box_length_0,Box_length_0)
 
 for particle, particle_object in enumerate(particles):
     plt.plot(particle_object.r[0],particle_object.r[1],color=particle_object.c,marker='.')
-    # plt.arrow(particle_object.r[0],particle_object.r[1], 
-    #           particle_object.v[0],particle_object.v[1], 
-    #           head_width=0.05, head_length=0.1, color='red')
+    plt.arrow(particle_object.r[0],particle_object.r[1], 
+              particle_object.v[0],particle_object.v[1], 
+              head_width=0.05, head_length=0.1, color='red')
 plt.show()
 
 ```
@@ -625,6 +628,7 @@ Hoe wordt er voor gezorgd dat de snelheid van elk deeltje gelijk is?
 
 ```{solution} ex-brownian-2
 ### YOUR CODE HERE ###
+tekent een pijl van de huidige positie naar de positie over 1 tijdseenheid. verder wordt de snelheid gelijk gehouden voor elk deeltje door de manier waarop vy wordt gekozen. eerst wordt vx random gekozen op -v0 tot v0, daarna wordt vy berekent met de stelling van pythagoras met v0 en vx en dit dan keer 1 of -1, dit geeft het effect dat de v altijd even groot is maar wel een random richting heeft.
 ```
 
 We gaan nu de functies van de simulatie weer aanroepen:
@@ -662,7 +666,8 @@ def handle_collisions(particles):
             if collide_detection(particles[i], particles[j]):
                 particle_collision(particles[i], particles[j])
                 ### YOUR CODE HERE ###
-
+                counter += 1
+    return counter
 ```
 
 In onderstaande code geven we de code voor de simulatie en volgen we de positie van het zware deeltje. 
@@ -673,7 +678,8 @@ track_x = []
 track_y = []
 
 ### YOUR CODE HERE ###
-
+track_x2 = []
+track_y2 = []
 ### YOUR CODE HERE ###
 
 for i in range(400):
@@ -689,12 +695,16 @@ for i in range(400):
     
     track_x.append(particles[N-1].r[0])
     track_y.append(particles[N-1].r[1])
+    track_x2.append(particles[0].r[0])
+    track_y2.append(particles[0].r[1])
+
     
 ### YOUR CODE HERE ###
 
 plt.figure()
 plt.plot(track_x,track_y,'r')
 ### YOUR CODE HERE ###
+plt.plot(track_x2,track_y2,'b')
 plt.show()
 ```
 
@@ -704,12 +714,15 @@ from matplotlib.animation import FuncAnimation
 from IPython.display import HTML
 from matplotlib.animation import FFMpegWriter
 
+global counter
+counter = 0
+
 
 # ---- tracking arrays ----
 track_x, track_y = [], []          # zwaar deeltje (bijv. particles[N-1])
 track_x2, track_y2 = [], []        # tweede deeltje (bijv. particles[0])
 botsingen = []
-
+time = 0
 # ---- figure setup ----
 fig, ax = plt.subplots()
 ax.set_xlabel('x')
@@ -717,17 +730,21 @@ ax.set_ylabel('y')
 ax.set_xlim(-Box_size_0/2, Box_size_0/2)
 ax.set_ylim(-Box_size_0/2, Box_size_0/2)
 ax.set_aspect('equal')
+ax.grid()
+
+
 
 # alle deeltjes als rode punten
-dots, = ax.plot([], [], 'ro', ms=18)
+dots, = ax.plot([], [], 'ro', ms=18, label = 'dots')
 
 # de twee deeltjes extra benadrukken
-heavy_dot, = ax.plot([], [], 'ko', ms=20)   # zwaar
-light_dot, = ax.plot([], [], 'bo', ms=18)   # tweede (blauw)
+heavy_dot, = ax.plot([], [], 'ko', ms=20, label = 'heavy dot')   # zwaar
+light_dot, = ax.plot([], [], 'bo', ms=18, label = 'light dot')   # tweede (blauw)
 
 # ---- NIEUW: lijnen voor de paden ----
 heavy_path, = ax.plot([], [], 'k-', lw=1, alpha=0.8)
 light_path, = ax.plot([], [], 'b-', lw=1, alpha=0.8)
+
 
 def init():
     dots.set_data([], [])
@@ -739,7 +756,6 @@ def init():
 
 def update(frame):
     counter = 0
-
     for p in particles:
         p.update_position()
         p.boxcollision()
@@ -770,7 +786,7 @@ def update(frame):
 
     return dots, heavy_dot, light_dot, heavy_path, light_path
 
-ani = FuncAnimation(fig, update, frames=400, init_func=init, blit=True, interval=50)
+ani = FuncAnimation(fig, update, frames=40, init_func=init, blit=True, interval=50)
 HTML(ani.to_jshtml())
 
 
@@ -782,6 +798,12 @@ HTML(ani.to_jshtml())
 
 # ani.save("deeltjes_hd.mp4", writer=writer, dpi=200)
 ani.save("deeltjes.gif", writer="pillow", fps=20)
+
+plt.figure()
+plt.plot(botsingen, "b*", label = 'aantalbotsingen per frame')
+plt.legend()
+plt.grid()
+plt.show()
 ```
 
 ```{exercise} Brownian motion in beeld
@@ -794,6 +816,8 @@ ani.save("deeltjes.gif", writer="pillow", fps=20)
 
 ```{solution} ex-brownian-3
 ### YOUR CODE HERE ###
+het lichte deeltje heeft een veel gevarieerder pad omdat deze veel meer wordt beinvloed door de botsing door de lage massa, het zware deeltje heeft een veel rechter pad door minder grote invloed van de botsingen, maar hij heeft zeker geen recht pad want er is wel degelijk invloed van de botsingen gewoon niet veel
+
 ```
 
 
@@ -808,6 +832,10 @@ Plot hieronder het aantal botsingen als functie van de tijd.
 
 ```python
 ### YOUR CODE HERE ###
+plt.figure()
+plt.plot(,botsingen)
+plt.legend()
+
 ```
 
 ```{warning} 🌶 Let op!
