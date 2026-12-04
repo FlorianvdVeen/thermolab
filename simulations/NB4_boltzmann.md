@@ -1,3 +1,19 @@
+---
+jupyter:
+  jupytext:
+    cell_metadata_filter: tags,-all
+    formats: ipynb,md
+    text_representation:
+      extension: .md
+      format_name: markdown
+      format_version: '1.3'
+      jupytext_version: 1.19.6
+  kernelspec:
+    display_name: Python 3 (ipykernel)
+    language: python
+    name: python3
+---
+
 #  NB 4: De Maxwell-Boltzmann snelheidsverdeling
 
 ```{warning}
@@ -162,10 +178,15 @@ Maak een alternatieve vorm van de functie `create_particles` die alle deeltjes e
 ```python tags=["NB4_uniform_particles"]
 # jouw antwoord
 
-def create_uniform_particles(particles):
+def create_uniform_particles(particles, n=N, m=1.0):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
     ### YOUR CODE HERE ###
+    for i in range(n):
+        vx = 0
+        vy = np.random.choice([-1, 1]) * V_0
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=m, v=[vx, vy], r=pos, R=RADIUS))
 ```
 
 
@@ -177,10 +198,35 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 ```python tags=["NB4_numsteps"]
 # Jouw antwoord
 
-#def calculate_num_steps():
-#    return ...
+def calculate_num_steps():
+   return 2 * BOX_SIZE_0 / (V_0 * DT)  # Aantal tijdstappen om deeltjes van boven naar beneden te laten gaan
+
+num_steps = int(np.ceil(calculate_num_steps()))
 
 ### YOUR CODE HERE ###
+particles = []
+create_uniform_particles(particles)
+
+kinetic_energy_x = np.zeros(num_steps)
+kinetic_energy_y = np.zeros(num_steps)
+kinetic_energy_total = np.zeros(num_steps)
+times = np.arange(num_steps) * DT
+
+for i in range(num_steps):
+    take_time_step(particles)
+    kinetic_energy_x[i] = 1/2 * np.sum([particle.m * particle.v[0]**2 for particle in particles])
+    kinetic_energy_y[i] = 1/2 * np.sum([particle.m * particle.v[1]**2 for particle in particles])
+    kinetic_energy_total[i] = np.sum([particle.kin_energy for particle in particles])
+
+plt.figure()
+plt.plot(times, kinetic_energy_x, label='Kinetic Energy X')
+plt.plot(times, kinetic_energy_y, label='Kinetic Energy Y')
+plt.plot(times, kinetic_energy_total, label='Total Kinetic Energy', linestyle='--')
+plt.xlabel('Time')
+plt.ylabel('Kinetic Energy')
+plt.title('Kinetic Energy vs Time')
+plt.legend()
+plt.show()
 ```
 
 <!-- #region tags=[] -->
@@ -351,7 +397,7 @@ Maak een fit van het histogram dat je hierboven hebt gemaakt en haal hieruit de 
 # Jouw antwoord
 
 particles = []
-num_bins = 20
+num_bins = 40
 tot_counts = np.zeros(num_bins, dtype=float)
 
 plt.figure()
@@ -360,18 +406,43 @@ plt.ylabel('Count')
 
 create_uniform_particles(particles)
 
-for i in range(5000):
+for i in range(100000):
     take_time_step(particles)
-    if i % 250 == 0:
+    if i % 10 == 0:
         speeds = [np.linalg.norm(p.v) for p in particles]
         partial_counts, bins = np.histogram(speeds, bins=num_bins, density='True', range=[0,3*V_0])
         tot_counts += partial_counts
 
-norm_counts = tot_counts / 20
+norm_counts = tot_counts / (100000 / 10)
+```
 
+```python
 def maxwell2d(v,a):
 ### YOUR CODE HERE ###
+    return a * v * np.exp(-a*v**2/2)
+
+center = (bins[:-1] + bins[1:]) / 2
+
+val, cov = curve_fit(maxwell2d, center, norm_counts, p0=(1.0))
+print('a =', val, '+-', np.sqrt(np.diag(cov)))
+
+center_test = np.linspace(0, 3*V_0, 100)
+
+plt.figure()
+plt.stairs(norm_counts, bins, fill='True', label='Simulated Data')
+plt.plot(center_test, maxwell2d(center_test, *val), 'r-', label='Maxwell-Boltzmann Fit')
+plt.xlabel('Speed')
+plt.ylabel('Probability Density')
+plt.legend()
+plt.show()
 ```
+
+Uit bovenstaande simulaties volgt:
+$\frac{m}{kT}=a=1.963$, $m = 1.0$, $kT = 1.0 / 1.963 \approx 0.509$
+We weten dat de begin snelheid $v_0 = 1$, daarnaast is dit 2D dus $f = 2$.
+$\frac{f}{2} kT = kT = \frac{1}{2} m \left< v^2 \right> = \frac{1}{2} m v_0^2 = \frac{1}{2} \cdot 1.0 \cdot (1.0)^2 = 0.5$
+Onze simulatie komt dus goed overeen met de theoretische waarde.
+
 
 ```{exercise}
 :label: ex-boltzmann-4
@@ -390,5 +461,259 @@ We kunnen deze opdracht makkelijk uitbreiden door de deeltjes van verschillende 
 ```
 
 ```python tags=["NB4_excellent"]
+# Jouw antwoord
 
+particles = []
+particles_heavy = []
+
+m_light = 1.0
+m_heavy = 4.0
+
+tot_counts = np.zeros(num_bins, dtype=float)
+tot_counts_heavy = np.zeros(num_bins, dtype=float)
+
+kinetic_energy_counts = np.zeros(num_bins, dtype=float)
+kinetic_energy_counts_heavy = np.zeros(num_bins, dtype=float)
+
+energy_max = 0.5 * m_heavy * (3 * V_0)**2
+energy_bins = np.linspace(0, energy_max, num_bins + 1)
+
+num_bins = 40
+n_samples = 0
+
+create_uniform_particles(particles, n=int(N/2), m=m_light)
+create_uniform_particles(particles_heavy, n=int(N/2), m=m_heavy)
+
+all_particles = particles + particles_heavy
+
+plt.figure()
+plt.xlabel('Speed')
+plt.ylabel('Count')
+
+n_steps = 100000
+every_nth_step = 10
+
+for i in range(n_steps):
+    take_time_step(all_particles)
+    if i % every_nth_step == 0:
+        speeds = [np.linalg.norm(p.v) for p in particles]
+        energy_light = 0.5 * m_light * np.square(speeds)
+
+        partial_counts_energy, _ = np.histogram(
+            energy_light, bins=energy_bins, density=True
+        )
+        kinetic_energy_counts += partial_counts_energy
+
+        partial_counts, bins = np.histogram(speeds, bins=num_bins, density=True, range=[0,3*V_0])
+        tot_counts += partial_counts
+
+        speeds_heavy = [np.linalg.norm(p.v) for p in particles_heavy]
+        energy_heavy = 0.5 * m_heavy * np.square(speeds_heavy)
+
+        partial_counts_energy_heavy, _ = np.histogram(
+            energy_heavy, bins=energy_bins, density=True
+        )
+        kinetic_energy_counts_heavy += partial_counts_energy_heavy
+
+        partial_counts_heavy, bins = np.histogram(speeds_heavy, bins=num_bins, density='True', range=[0,3*V_0])
+        tot_counts_heavy += partial_counts_heavy
+
+        n_samples += 1
+
+norm_counts = tot_counts / n_samples
+norm_counts_heavy = tot_counts_heavy / n_samples
+
+kinetic_energy_counts /= n_samples
+kinetic_energy_counts_heavy /= n_samples
+
+print(np.sum(kinetic_energy_counts * np.diff(energy_bins)))
+print(np.sum(kinetic_energy_counts_heavy * np.diff(energy_bins)))
 ```
+
+```python
+plt.figure()
+
+print(np.sum(kinetic_energy_counts * np.diff(energy_bins)))
+print(np.sum(kinetic_energy_counts_heavy * np.diff(energy_bins)))
+
+plt.stairs(norm_counts, bins, color="tab:blue", linewidth=2,
+           label="Simulated Data")
+plt.stairs(norm_counts_heavy, bins, color="tab:orange",
+           linestyle="--", linewidth=2, label="Simulated Data (Heavy)")
+
+plt.xlabel("Speed")
+plt.ylabel("Probability Density")
+plt.legend()
+plt.show()
+```
+
+```python
+plt.figure()
+
+plt.stairs(kinetic_energy_counts, energy_bins, color="tab:blue", linewidth=2,
+           label="Simulated Data")
+plt.stairs(kinetic_energy_counts_heavy, energy_bins, color="tab:orange",
+           linestyle="--", linewidth=2, label="Simulated Data (Heavy)")
+
+plt.xlabel("Kinetic Energy")
+plt.ylabel("Probability Density")
+plt.legend()
+plt.show()
+```
+
+Het effect van massa op de snelheidsverdeling
+
+```python
+# Jouw antwoord
+particles_light = []
+particles = []
+particles_heavy = []
+particles_super_heavy = []
+
+m_light = 0.25
+m_normal = 1.0
+m_heavy = 4.0
+m_super_heavy = 4.0**2
+
+tot_counts_light = np.zeros(num_bins, dtype=float)
+tot_counts = np.zeros(num_bins, dtype=float)
+tot_counts_heavy = np.zeros(num_bins, dtype=float)
+tot_counts_super_heavy = np.zeros(num_bins, dtype=float)
+
+kinetic_energy_counts_light = np.zeros(num_bins, dtype=float)
+kinetic_energy_counts = np.zeros(num_bins, dtype=float)
+kinetic_energy_counts_heavy = np.zeros(num_bins, dtype=float)
+kinetic_energy_counts_super_heavy = np.zeros(num_bins, dtype=float)
+
+num_bins = 200
+n_samples = 0
+
+energy_max = 0.5 * m_super_heavy * (3 * V_0)**2
+energy_bins = np.linspace(0, energy_max, num_bins + 1)
+
+create_uniform_particles(particles_light, n=int(N/2), m=m_light)
+create_uniform_particles(particles, n=int(N/2), m=m_normal)
+create_uniform_particles(particles_heavy, n=int(N/2), m=m_heavy)
+create_uniform_particles(particles_super_heavy, n=int(N/2), m=m_super_heavy)
+
+all_particles = particles_light + particles + particles_heavy + particles_super_heavy
+
+plt.figure()
+plt.xlabel('Speed')
+plt.ylabel('Count')
+
+n_steps = 50000
+every_nth_step = 10
+
+for i in range(n_steps):
+    take_time_step(all_particles)
+    if i % every_nth_step == 0:
+        # light
+        speeds_light = [np.linalg.norm(p.v) for p in particles_light]
+        energy_light = 0.5 * m_light * np.square(speeds_light)
+
+        partial_counts_energy_light, _ = np.histogram(
+            energy_light, bins=energy_bins, density=True
+        )
+        kinetic_energy_counts_light += partial_counts_energy_light
+
+        partial_counts_light, bins = np.histogram(speeds_light, bins=num_bins, density='True', range=[0,12*V_0])
+        tot_counts_light += partial_counts_light
+
+
+        # normal
+        speeds = [np.linalg.norm(p.v) for p in particles]
+        energy = 0.5 * m_normal * np.square(speeds)
+
+        partial_counts_energy, _ = np.histogram(
+            energy, bins=energy_bins, density=True
+        )
+        kinetic_energy_counts += partial_counts_energy
+
+        partial_counts, bins = np.histogram(speeds, bins=num_bins, density=True, range=[0,12*V_0])
+        tot_counts += partial_counts
+
+        # heavy
+        speeds_heavy = [np.linalg.norm(p.v) for p in particles_heavy]
+        energy_heavy = 0.5 * m_heavy * np.square(speeds_heavy)
+
+        partial_counts_energy_heavy, _ = np.histogram(
+            energy_heavy, bins=energy_bins, density=True
+        )
+        kinetic_energy_counts_heavy += partial_counts_energy_heavy
+
+        partial_counts_heavy, bins = np.histogram(speeds_heavy, bins=num_bins, density='True', range=[0,12*V_0])
+        tot_counts_heavy += partial_counts_heavy
+
+        # super heavy
+        speeds_super_heavy = [np.linalg.norm(p.v) for p in particles_super_heavy]
+        energy_super_heavy = 0.5 * m_super_heavy * np.square(speeds_super_heavy)
+
+        partial_counts_energy_super_heavy, _ = np.histogram(
+            energy_super_heavy, bins=energy_bins, density=True
+        )
+        kinetic_energy_counts_super_heavy += partial_counts_energy_super_heavy
+
+        partial_counts_super_heavy, bins = np.histogram(speeds_super_heavy, bins=num_bins, density='True', range=[0,12*V_0])
+        tot_counts_super_heavy += partial_counts_super_heavy
+
+        n_samples += 1
+
+norm_counts_light = tot_counts_light / n_samples
+norm_counts = tot_counts / n_samples
+norm_counts_heavy = tot_counts_heavy / n_samples
+norm_counts_super_heavy = tot_counts_super_heavy / n_samples
+
+kinetic_energy_counts_light /= n_samples
+kinetic_energy_counts /= n_samples
+kinetic_energy_counts_heavy /= n_samples
+kinetic_energy_counts_super_heavy /= n_samples
+
+print(np.sum(kinetic_energy_counts_light * np.diff(energy_bins)))
+print(np.sum(kinetic_energy_counts * np.diff(energy_bins)))
+print(np.sum(kinetic_energy_counts_heavy * np.diff(energy_bins)))
+print(np.sum(kinetic_energy_counts_super_heavy * np.diff(energy_bins)))
+```
+
+```python
+plt.figure()
+
+print(np.sum(kinetic_energy_counts_light * np.diff(energy_bins)))
+print(np.sum(kinetic_energy_counts * np.diff(energy_bins)))
+print(np.sum(kinetic_energy_counts_heavy * np.diff(energy_bins)))
+print(np.sum(kinetic_energy_counts_super_heavy * np.diff(energy_bins)))
+
+plt.stairs(norm_counts_light, bins, color="tab:red",
+           linestyle="-.", linewidth=2, label="Simulated Data (Light)")
+plt.stairs(norm_counts, bins, color="tab:blue", linewidth=2,
+           label="Simulated Data")
+plt.stairs(norm_counts_heavy, bins, color="tab:orange",
+           linestyle="--", linewidth=2, label="Simulated Data (Heavy)")
+plt.stairs(norm_counts_super_heavy, bins, color="tab:purple",
+           linestyle="-", linewidth=2, label="Simulated Data (Super Heavy)")
+
+plt.xlabel("Speed")
+plt.ylabel("Probability Density")
+plt.legend()
+plt.show()
+```
+
+```python
+plt.figure()
+
+plt.stairs(kinetic_energy_counts_light, energy_bins, color="tab:red",
+           linestyle="-.", linewidth=2, label="Simulated Data (Light)")
+plt.stairs(kinetic_energy_counts, energy_bins, color="tab:blue", linewidth=2,
+           label="Simulated Data")
+plt.stairs(kinetic_energy_counts_heavy, energy_bins, color="tab:orange",
+           linestyle="--", linewidth=2, label="Simulated Data (Heavy)")
+plt.stairs(kinetic_energy_counts_super_heavy, energy_bins, color="tab:purple",
+           linestyle="-", linewidth=2, label="Simulated Data (Super Heavy)")
+
+plt.xlabel("Kinetic Energy")
+plt.ylabel("Probability Density")
+plt.legend()
+plt.show()
+```
+
+Te zien dat de verdeling van de snelheden van de deeltjes steeds verder naar links verschuif en de piek steeds hoger wordt naarmate de massa van de deeltjes toeneemt. Dit is in overeenstemming met de verwachting dat zwaardere deeltjes bij dezelfde temperatuur een lagere gemiddelde snelheid hebben. De kinetische energie verdeling is echter onafhankelijk van de massa van de deeltjes. Dit is in overeenstemming met het equipartitiebeginsel, dat stelt dat de gemiddelde kinetische energie van de deeltjes alleen afhangt van de temperatuur en niet van de massa van de deeltjes.
