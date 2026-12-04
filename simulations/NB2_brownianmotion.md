@@ -47,7 +47,10 @@ Alhoewel het interessant is om steeds een animatie te maken van de beweging van 
 ```
 
 
-### De initiële condities
+### 
+
+
+De initiële condities
 
 In onze simulatie gaan we uit van een aantal aannames. Bij deze aannames wil je dat de simulatie een voorspellende waarde heeft voor een reëel systeem, maar ook dat de benodigde rekenkracht voor het uitvoeren van de simulatie op te brengen is. We kiezen daarom voor de volgende condities:
 
@@ -594,10 +597,13 @@ class ParticleClass:
     def boxcollision(self):
         if abs(self.r[0]) + self.R > Box_length: 
             self.v[0] = -self.v[0]                                  # Omdraaien van de snelheid
-            self.r[0] = np.sign(self.r[0]) * (Box_length - self.R)  # Zet terug net binnen box                 
+            self.r[0] = np.sign(self.r[0]) * (Box_length - self.R)  # Zet terug net binnen box   
+            counter += 1
         if abs(self.r[1]) + self.R > Box_length: 
             self.v[1] = -self.v[1]     
             self.r[1] = np.sign(self.r[1]) * (Box_length - self.R) 
+            counter += 1
+        return counter
             
     @property
     def momentum(self):
@@ -768,6 +774,7 @@ plt.figure()
 plt.plot(track_x,track_y,'r')
 plt.plot(track_x2,track_y2,'b')
 ### YOUR CODE HERE ###
+plt.plot(track_x2,track_y2,'b')
 plt.show()
 ```
 
@@ -777,12 +784,15 @@ from matplotlib.animation import FuncAnimation
 from IPython.display import HTML
 from matplotlib.animation import FFMpegWriter
 
+global counter
+counter = 0
+
 
 # ---- tracking arrays ----
 track_x, track_y = [], []          # zwaar deeltje (bijv. particles[N-1])
 track_x2, track_y2 = [], []        # tweede deeltje (bijv. particles[0])
 botsingen = []
-
+time = 0
 # ---- figure setup ----
 fig, ax = plt.subplots()
 ax.set_xlabel('x')
@@ -790,17 +800,21 @@ ax.set_ylabel('y')
 ax.set_xlim(-Box_size_0/2, Box_size_0/2)
 ax.set_ylim(-Box_size_0/2, Box_size_0/2)
 ax.set_aspect('equal')
+ax.grid()
+
+
 
 # alle deeltjes als rode punten
-dots, = ax.plot([], [], 'ro', ms=18)
+dots, = ax.plot([], [], 'ro', ms=18, label = 'dots')
 
 # de twee deeltjes extra benadrukken
-heavy_dot, = ax.plot([], [], 'ko', ms=20)   # zwaar
-light_dot, = ax.plot([], [], 'bo', ms=18)   # tweede (blauw)
+heavy_dot, = ax.plot([], [], 'ko', ms=20, label = 'heavy dot')   # zwaar
+light_dot, = ax.plot([], [], 'bo', ms=18, label = 'light dot')   # tweede (blauw)
 
 # ---- NIEUW: lijnen voor de paden ----
 heavy_path, = ax.plot([], [], 'k-', lw=1, alpha=0.8)
 light_path, = ax.plot([], [], 'b-', lw=1, alpha=0.8)
+
 
 def init():
     dots.set_data([], [])
@@ -841,7 +855,7 @@ def update(frame):
 
     return dots, heavy_dot, light_dot, heavy_path, light_path
 
-ani = FuncAnimation(fig, update, frames=400, init_func=init, blit=True, interval=50)
+ani = FuncAnimation(fig, update, frames=40, init_func=init, blit=True, interval=50)
 HTML(ani.to_jshtml())
 
 
@@ -853,6 +867,12 @@ HTML(ani.to_jshtml())
 
 # ani.save("deeltjes_hd.mp4", writer=writer, dpi=200)
 ani.save("deeltjes.gif", writer="pillow", fps=20)
+
+plt.figure()
+plt.plot(botsingen, "b*", label = 'aantalbotsingen per frame')
+plt.legend()
+plt.grid()
+plt.show()
 ```
 
 ```{exercise} Brownian motion in beeld
