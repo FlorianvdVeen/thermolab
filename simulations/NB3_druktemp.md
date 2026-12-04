@@ -7,7 +7,7 @@ jupyter:
       extension: .md
       format_name: markdown
       format_version: '1.3'
-      jupytext_version: 1.19.5
+      jupytext_version: 1.19.6
   kernelspec:
     display_name: Python 3 (ipykernel)
     language: python
@@ -144,18 +144,18 @@ def handle_collisions(particles):
             if collide_detection(particles[i], particles[j]):
                 particle_collision(particles[i], particles[j])
 
-def handle_walls(particles):
+def handle_walls(particles, box_size=BOX_SIZE_0):
     """ botsing met wanden controleren voor alle deeltjes in lijst """
     for p in particles:
         box_collision(p)
 
 # de eigenlijke stappen in de simulatie
-def take_time_step(particles):
+def take_time_step(particles, box_size=BOX_SIZE_0):
     """ zet tijdstap voor een lijst deeltjes en verwerk alle botsingen onderling en met wanden """
     for p in particles:
         p.update_position()
     handle_collisions(particles)
-    handle_walls(particles)  
+    handle_walls(particles, box_size)  
 
 ```
 
@@ -243,7 +243,10 @@ def temperature(particles) -> float:
     total_kinetic_energy = 0.0
     for p in particles:
         total_kinetic_energy += p.kin_energy
-    return (total_kinetic_energy / len(particles)) / (2 * 1.38e-23 * 2 / 2)
+
+    temp = (total_kinetic_energy / len(particles)) / (2 * 1.38e-23 * 2 / 2) # 2D dus f = 2
+
+    return temp
 ```
 
 <!-- #region tags=[] -->
@@ -272,8 +275,7 @@ plt.xlabel('Time')
 plt.ylabel('Temperature (K)')
 # plotten van tijd tegen temperatuur
 ### YOUR CODE HERE ###
-plt.plot(times,temperatures)
-plt.grid()
+plt.plot(times, temperatures)
 plt.show()
 ```
 
@@ -326,28 +328,28 @@ Programmeurs proberen het aantal globale variabelen te reduceren tot een minimum
 impulse_outward = 0.0
 pressure = 0.0
 
-def top_down_collision(particle: ParticleClass):
+def top_down_collision(particle: ParticleClass, box_size=BOX_SIZE_0):
     global impulse_outward
-    if abs(particle.r[1]) + particle.R > BOX_SIZE_0 / 2:                       # bepaal of deeltje buiten de doos is
-        particle.r[1] = np.sign(particle.r[1]) * (BOX_SIZE_0/2 - particle.R)   # zet deeltje terug in de doos
+    if abs(particle.r[1]) + particle.R > box_size / 2:                       # bepaal of deeltje buiten de doos is
+        particle.r[1] = np.sign(particle.r[1]) * (box_size/2 - particle.R)   # zet deeltje terug in de doos
         impulse_outward += abs(particle.momentum[1]) * 2                       # impuls = 2x momentum
         particle.v[1] *= -1                                                    # spiegel de snelheid
     
-def left_right_collision(particle: ParticleClass):
+def left_right_collision(particle: ParticleClass, box_size=BOX_SIZE_0):
     global impulse_outward
-    if abs(particle.r[0]) + particle.R > BOX_SIZE_0 / 2:
-        particle.r[0] = np.sign(particle.r[0]) * (BOX_SIZE_0/2 - particle.R)
+    if abs(particle.r[0]) + particle.R > box_size / 2:
+        particle.r[0] = np.sign(particle.r[0]) * (box_size/2 - particle.R)
         impulse_outward += abs(particle.momentum[0]) * 2
         particle.v[0] *= -1
     
-def handle_walls(particles):
+def handle_walls(particles, box_size=BOX_SIZE_0):
     """ botsing met wanden controleren voor alle deeltjes in lijst en bepaling druk """
     global pressure, impulse_outward       # om pressure buiten de functie te kunnen gebruiken
     impulse_outward = 0.0
     for p in particles:
-        left_right_collision(p)
-        top_down_collision(p)
-    pressure = (impulse_outward) / (4 * BOX_SIZE_0 * DT)  # omtrek volume is oppervlak (2D sim)
+        left_right_collision(p, box_size)
+        top_down_collision(p, box_size)
+    pressure = (impulse_outward) / (4 * box_size * DT) #/ np.sqrt(10)  # omtrek volume is oppervlak (2D sim)
 
 ```
 
@@ -364,16 +366,17 @@ Wat zou je als verklaring hiervoor geven?
 <!-- #endregion -->
 
 ```python tags=["NB3_plot_pres"]
+import time
+
 particles = []
 pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
 
 ### YOUR CODE HERE ###
+t0 = time.perf_counter()
 for i in range(N):
     vx = np.random.uniform(-V_0, V_0)
-    vy = np.sqrt(V_0**2 - vx**2)
-    if np.random.choice([-1, 1]) == -1:
-        vy = -vy
+    vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
     pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
     particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
 
@@ -382,6 +385,8 @@ for i in range(100):
     pressures[i] = pressure
     times[i] = i
 
+t1 = time.perf_counter()
+print(f"Simulation time: {t1 - t0:.2f} seconds")
 
 plt.figure()
 plt.xlabel('Time [step]')
@@ -393,9 +398,7 @@ plt.show()
 
 ```
 
-<!-- #raw -->
-De druk schommelt omdat deze afhangt van het aantal botsingen tegen de wanden. Bij 40 deeltjes zijn de verschillen groter. Bij 400 deeltjes blijft de druk veel constanter.
-<!-- #endraw -->
+Dat de druk niet constant is, komt omdat we de druk berekenen op basis van de botsingen van de deeltjes met de wanden. Aangezien we hier maar $N=40$ deeltjes gebruiken, is de berekende druk afhankelijk van hoeveel deeltjes er in de buurt van de wanden zijn. In een echte situatie zouden we een heel veel groter aantal deeltjes hebben, waardoor de druk veel constanter zou zijn. In onze simulatie hebben we maar een beperkt aantal deeltjes, waardoor de druk meer fluctueert. Wanneer we $N=400$ gebruiken is te zien dat de druk veel constanter is.
 
 <!-- #region tags=[] -->
 ## Verbeteren van code: middelen
@@ -418,6 +421,38 @@ Zet je initiële waarden weer terug.
 ```
 
 ```python tags=[]
+### YOUR CODE HERE ###
+import time
+
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+
+### YOUR CODE HERE ###
+t0 = time.perf_counter()
+for i in range(400):
+    vx = np.random.uniform(-V_0, V_0)
+    vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
+    pos = np.random.uniform(-np.sqrt(10)*BOX_SIZE_0/2 + RADIUS, np.sqrt(10)*BOX_SIZE_0/2 - RADIUS, 2)
+    particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
+
+# ook bij de bereking van de druk heb ik de omtrek van het volume aangepast, omdat we nu een groter volume hebben (10x groter dan BOX_SIZE_0)
+
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure
+    times[i] = i
+
+t1 = time.perf_counter()
+print(f"Simulation time: {t1 - t0:.2f} seconds")
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+
+plt.plot(times, pressures, '-r')
+
+plt.show()
 
 particles = []
 pressures = np.zeros(100, dtype=float)
@@ -461,15 +496,15 @@ Het signaal wordt 'smooth' maar reageert traag op veranderingen in de echte druk
 Voor grotere waarden voor $\alpha$ geldt dat er weinig demping is.
 
 ```python
-def handle_walls(particles):
+def handle_walls(particles, box_size=BOX_SIZE_0):
     """ botsing met wanden controleren voor alle deeltjes in lijst en gemiddeld bepaling druk """
     global pressure, impulse_outward       # om pressure buiten de functie te kunnen gebruiken
     impulse_outward = 0.0
     for p in particles:
-        left_right_collision(p)
-        top_down_collision(p)    
-    alpha = 0.1
-    pressure = alpha * impulse_outward / (4 * BOX_SIZE_0 * DT) + (1-alpha) * pressure # omtrek volume is oppervlak (2D sim)
+        left_right_collision(p, box_size)
+        top_down_collision(p, box_size)
+    alpha = 0.01
+    pressure = alpha * impulse_outward / (4 * box_size * DT) + (1-alpha) * pressure # omtrek volume is oppervlak (2D sim)
 ```
 
 ```{exercise}
@@ -478,7 +513,7 @@ Kopieer nu je code voor de simulatie waarin je de druk als functie van de tijd h
 
 ```python
 particles = []
-N_steps = 500 
+N_steps = 10000 
 pressures = np.zeros(N_steps, dtype=float)
 
 times = np.linspace(1, N_steps, N_steps)
@@ -486,16 +521,26 @@ times = np.linspace(1, N_steps, N_steps)
 create_particles(particles)
 
 ### YOUR CODE HERE ###
+import time
+
+### YOUR CODE HERE ###
+t0 = time.perf_counter()
+
 for i in range(N_steps):
     take_time_step(particles)
     pressures[i] = pressure
     times[i] = i
-    
+
+t1 = time.perf_counter()
+print(f"Simulation time: {t1 - t0:.2f} seconds")
+
 plt.figure()
 plt.xlabel('Time [step]')
 plt.ylabel('Pressure [a.u.]')
 
 plt.plot(times, pressures, '-r')
+
+plt.show()
 
 plt.show()
 ```
@@ -509,7 +554,7 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 
 ```{solution} ex-druktemp-7
 ### YOUR CODE HERE ###
-De deeltjes zijn nu te groot en moeten worden aangepast aan de schaal van de druk die we willen simuleren. Ook gebruiken we te weinig deeltjes om een realistische druk te berekenen. Met veel meer deeltjes zou de druk constanter worden, net als in een echte situatie.
+De eenheden van de deeltjes kloppen niet, deze zijn veel te groot. De eenheden van de deeltjes moeten worden aangepast zodat ze overeenkomen met de eenheden van de druk die we willen modelleren. Daarnaast is het aantal deeltjes in de simulatie veel te klein om een realistische druk te kunnen berekenen. In een echte situatie zouden we een heel veel groter aantal deeltjes hebben, waardoor de druk veel constanter zou zijn.
 ```
 
 
@@ -522,7 +567,7 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 
 ```{solution} ex-druktemp-8
 ### YOUR CODE HERE ###
-n de som staat de term $\alpha^k$, die exponentieel verandert met de tijdstap $k$. De factor $(1-\alpha)$ is constant. Omdat de som dus een exponentiële factor bevat, wordt dit een exponentieel voortschrijdend gemiddelde genoemd.
+In de som term is $\alpha ^k$ te zien. Het is een exponentiële functie van de tijdstap $k$. De term $(1-\alpha)$ is een constante factor die de som term niet beïnvloedt. De som term wordt dus bepaald door de exponentiële factor $\alpha ^k$, vandaar de naam *exponentieel voortschrijdend gemiddelde*.
 ```
 
 
@@ -552,10 +597,11 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 ```
 
 ```python
-### YOUR CODE HERE 
-p_mean = np.mean(pressures)
-p_calc = np.sum([p.kin_energy for p in particles]) / (BOX_SIZE_0**2)
-print(f"Gemiddelde druk: {p_mean:.2f}, berekende druk: {p_calc:.2f}")
+### YOUR CODE HERE ###
+P_average = np.mean(pressures)
+P_calculated = np.sum([p.kin_energy for p in particles]) / (BOX_SIZE_0**2) # m * v^2 / 2 = E_kin
+print(f"Gemiddelde druk: {P_average:.2f}, berekende druk: {P_calculated:.2f}")
+# De berekende druk komt in de buurt maar is niet exact gelijk aan de gemiddelde druk. Wanneer we N_timesteps=10000 gebruiken krijgen we een factor 1.35 verschil.
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -570,14 +616,14 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 ```{solution} ex-druktemp9b
 Geef hier de relatie tussen de constanten...
 ### YOUR CODE HERE ###
-In drie dimensies is de gemiddelde kwadratische snelheid in elke richting gelijk aan een derde van de totale gemiddelde kwadratische snelheid.
-
-Door de gemiddelde kinetische energie van de deeltjes te gebruiken, volgt:
-$
-P=\frac{Nk_BT}{V}
-$
-
-Dit is de ideale gaswet. Hierbij is $N$ het aantal deeltjes en $n$) het aantal mol. Het verband hiertussen is $n=N/N_A$. Daarnaast geldt $R=k_BN_A%$.
+$v_x^2 = v_y^2 = v_z^2 = \frac{1}{3}v^2$ in 3D, dus de druk wordt:
+$$
+P=\frac{F}{A}=\frac{dp/dt}{A} = \frac{2mv_x}{A\Delta t} = \frac{2mN}{A} \left< v_x^2 \right> = \frac{2mN}{A} \frac{\left< v^2\right>}{3}
+$$
+$$
+    \left< P \right> = \sum_{i=1}^N \frac{2m_iv_{x,i}}{A\Delta t} = \sum_{i=1}^{N} \frac{2mv_{x,i}}{A (2l/v_{x,i})} = \frac{m}{l^2} \sum_{i=1}^{N} v_{x,i}^2 = \frac{mN}{V} \left< v_x^2\right> = \frac{mN}{V} \frac{\left< v^2\right>}{3} = \frac{2}{3} \frac{N}{V} \left< E_{kin}\right> = \frac{2}{3} \frac{N}{V} \cdot \frac{3}{2} k_B T = \frac{Nk_B T}{V}
+$$
+Dit is een vorm van de ideale gaswet. $PV = nRT$. Aangezien $n$ de hoeveelheid mol is, en $N$ het aantal deeltjes, geldt dat $n = N/N_A$, waarbij $N_A$ het getal van Avogadro is. Daarmee is $R = k_B N_A$.
 ```
 
 
@@ -603,14 +649,98 @@ Je ziet dat de druk een statistisch bepaalde grootheid is die met de tijd variee
 ```
 
 ```python
-### YOUR CODE HERE ###
+def create_particles(particles, number_of_particles=N, box_size=BOX_SIZE_0):
+    """ Leegmaken en opnieuw aanmaken van deeltjes  in lijst """
+    particles.clear()
+    for i in range(number_of_particles):
+        vx = np.random.uniform(-V_0, V_0)
+        vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
+        pos = np.random.uniform(-box_size/2 + RADIUS, box_size/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
 ```
 
 ```python
+import time
+### YOUR CODE HERE ###
+particles = []
+particles2 = []
+N_steps = 10000
+pressures = np.zeros(N_steps, dtype=float)
+pressures2 = np.zeros(N_steps, dtype=float)
 
+times = np.linspace(1, N_steps, N_steps)
 
+create_particles(particles, N, BOX_SIZE_0)
+create_particles(particles2, 2*N)
+
+t0 = time.perf_counter()
+
+pressure = 0.0
+for i in range(N_steps):
+    take_time_step(particles, BOX_SIZE_0)
+    pressures[i] = pressure
+
+    times[i] = i
+
+print(f"Simulation 1 time: {time.perf_counter() - t0:.2f} seconds")
+
+t1 = time.perf_counter()
+
+pressure = 0.0
+for i in range(N_steps):
+    take_time_step(particles2)
+    pressures2[i] = pressure
+    
+    times[i] = i
+
+print(f"Simulation 2 time: {time.perf_counter() - t1:.2f} seconds")
+```
+
+```python
+mean_pressure = np.mean(pressures)
+width = np.std(pressures, ddof=1)
+relative_width = width / mean_pressure
+
+mean_pressure2 = np.mean(pressures2)
+width2 = np.std(pressures2, ddof=1)
+relative_width2 = width2 / mean_pressure2
+
+print(f"N={N}, N_steps={N_steps}")
+print(f"Mean pressure: {mean_pressure:.3f}")
+print(f"Width: {width:.3f}")
+print(f"Relative width: {relative_width:.3f}")
+
+print(f"N={2*N}, N_steps={N_steps}")
+print(f"Mean pressure: {mean_pressure2:.3f}")
+print(f"Width: {width2:.3f}")
+print(f"Relative width: {relative_width2:.3f}")
+
+print(f"Relative width ratio: {relative_width2/relative_width:.4f} (zou rond de 1/sqrt(2) = 0.707 moeten zijn volgens de wortel N wet)")
+
+plt.figure()
+plt.hist(pressures, bins=50, alpha=0.7, color='red')
+plt.xlabel('Pressure [a.u.]')
+plt.ylabel('Frequency')
+plt.title(f'Simulation 1 (N={N})')
+plt.show()
+
+plt.figure()
+plt.hist(pressures2, bins=50, alpha=0.7, color='blue')
+plt.xlabel('Pressure [a.u.]')
+plt.ylabel('Frequency')
+plt.title(f'Simulation 2 (N={2*N})')
+plt.show()
 
 ```
+
+```python
+print('c')
+print(relative_width2*np.sqrt(80))
+print('Relatieve standaardafwijking voor 10^23 deeltjes:')
+print(relative_width2*np.sqrt(80)/np.sqrt(1e23))
+```
+
+De relatieve standaardafwijking lijkt zoals verwacht de wortel N wet te volgen. De verwachte waarde van de druk is $\sigma_P / \left< P \right> = c/\sqrt{N}$, waarbij $N$ het aantal deeltjes is voor een of ander getal c. Uit onze simulaties lijkt $c \approx 0.093 \cdot \sqrt{80}\approx 0.83$. Voor een volume met $N=10^{23}$ deeltjes is de relatieve standaardafwijking dus $\sigma_P / \left< P \right> = c/\sqrt{10^{23}} \approx 2.6 \times 10^{-12}$. Dat is een extreem kleine waarde, waardoor de druk in een echt gas vrijwel constant is.
 
 ```python
 
