@@ -4,3 +4,6 @@ _build
 hidden# pixi environments
 .pixi/*
 !.pixi/config.toml
+/simulations/*.ipynb
+*.gif
+boltzmann_distribution.eps
