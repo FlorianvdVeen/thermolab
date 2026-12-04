@@ -238,11 +238,12 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 
 ```python tags=["NB3_tempfun"]
 def temperature(particles) -> float:
-    T = 0.0 
+    temp = 0.0 
     ### YOUR CODE HERE ###
-    T = np.mean([p.m * np.dot(p.v, p.v) for p in particles])
-
-    return M * V**2 * T / (f * k)
+    total_kinetic_energy = 0.0
+    for p in particles:
+        total_kinetic_energy += p.kin_energy
+    return (total_kinetic_energy / len(particles)) / (2 * 1.38e-23 * 2 / 2)
 ```
 
 <!-- #region tags=[] -->
@@ -254,16 +255,6 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 <!-- #endregion -->
 
 ```python tags=["NB3_check_const_temp"]
-k = 1.380649e-23
-f = 2         # J/K
-P = 10e5                    # Pa (10 bar, fietsband)
-T_k = 293                     # K
-
-M = 29 * 1.66054e-27                      # kg   
-A = k * T_k / P **(2/3)             # m^2 
-L = np.sqrt(A / (BOX_SIZE_0**2 / N))     # m 
-V = 400                                     # m/s  
-T = L / V
 # ruimte voor uitwerking
 particles = []
 temperatures = np.zeros(100, dtype=float)
@@ -378,6 +369,19 @@ pressures = np.zeros(100, dtype=float)
 times = np.linspace(1, 100, 100)
 
 ### YOUR CODE HERE ###
+for i in range(N):
+    vx = np.random.uniform(-V_0, V_0)
+    vy = np.sqrt(V_0**2 - vx**2)
+    if np.random.choice([-1, 1]) == -1:
+        vy = -vy
+    pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+    particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
+
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure
+    times[i] = i
+
 
 plt.figure()
 plt.xlabel('Time [step]')
@@ -388,6 +392,10 @@ plt.plot(times, pressures, '-r')
 plt.show()
 
 ```
+
+<!-- #raw -->
+De druk schommelt omdat deze afhangt van het aantal botsingen tegen de wanden. Bij 40 deeltjes zijn de verschillen groter. Bij 400 deeltjes blijft de druk veel constanter.
+<!-- #endraw -->
 
 <!-- #region tags=[] -->
 ## Verbeteren van code: middelen
@@ -405,9 +413,31 @@ Zet je initiële waarden weer terug.
 ```
 <!-- #endregion -->
 
-```python tags=[]
-### YOUR CODE HERE ###
+```python
 
+```
+
+```python tags=[]
+
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+for i in range(400):
+    vx = np.random.uniform(-V_0, V_0)
+    vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
+    pos = np.random.uniform(-np.sqrt(10)*BOX_SIZE_0/2 + RADIUS, np.sqrt(10)*BOX_SIZE_0/2 - RADIUS, 2)
+    particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
+
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure
+    times[i] = i
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+plt.plot(times, pressures, '-r')
+plt.show()
 ```
 
 Een goedkoper alternatief bestaat uit het middelen van de druk over de tijd.
@@ -456,7 +486,18 @@ times = np.linspace(1, N_steps, N_steps)
 create_particles(particles)
 
 ### YOUR CODE HERE ###
+for i in range(N_steps):
+    take_time_step(particles)
+    pressures[i] = pressure
+    times[i] = i
+    
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
 
+plt.plot(times, pressures, '-r')
+
+plt.show()
 ```
 
 Met de middeling kun je beter zien wat de gemiddelde waarde voor de druk in dit systeem is. Als dit voor jouw simulatie lastig is kan je de factor `alpha` aanpassen in de functie 'handle_walls`, zodat je over een langere periode het gemiddelde neemt. Hou daarbij wel rekening met de eis in [bovenstaande formule](int_norm)
@@ -468,6 +509,7 @@ We kunnen de gevonden druk nu wel uitdrukken in SI-eenheden met behulp van de vo
 
 ```{solution} ex-druktemp-7
 ### YOUR CODE HERE ###
+De deeltjes zijn nu te groot en moeten worden aangepast aan de schaal van de druk die we willen simuleren. Ook gebruiken we te weinig deeltjes om een realistische druk te berekenen. Met veel meer deeltjes zou de druk constanter worden, net als in een echte situatie.
 ```
 
 
@@ -480,6 +522,7 @@ Leg op basis van de vormen die je ziet en de bijbehorende wiskunde uit dat dit e
 
 ```{solution} ex-druktemp-8
 ### YOUR CODE HERE ###
+n de som staat de term $\alpha^k$, die exponentieel verandert met de tijdstap $k$. De factor $(1-\alpha)$ is constant. Omdat de som dus een exponentiële factor bevat, wordt dit een exponentieel voortschrijdend gemiddelde genoemd.
 ```
 
 
@@ -509,7 +552,10 @@ Controleer of je uitkomst overeenkomt met de theorie en verifieer hiermee de cod
 ```
 
 ```python
-### YOUR CODE HERE ###
+### YOUR CODE HERE 
+p_mean = np.mean(pressures)
+p_calc = np.sum([p.kin_energy for p in particles]) / (BOX_SIZE_0**2)
+print(f"Gemiddelde druk: {p_mean:.2f}, berekende druk: {p_calc:.2f}")
 ```
 
 In [de formule voor de tweedimensionale druk](2d_pressure) kan je de structuur van de ideale gaswet herkennen. 
@@ -524,6 +570,14 @@ Herleid dezelfde formule af voor het driedimensionale geval. Laat zien welke rel
 ```{solution} ex-druktemp9b
 Geef hier de relatie tussen de constanten...
 ### YOUR CODE HERE ###
+In drie dimensies is de gemiddelde kwadratische snelheid in elke richting gelijk aan een derde van de totale gemiddelde kwadratische snelheid.
+
+Door de gemiddelde kinetische energie van de deeltjes te gebruiken, volgt:
+$
+P=\frac{Nk_BT}{V}
+$
+
+Dit is de ideale gaswet. Hierbij is $N$ het aantal deeltjes en $n$) het aantal mol. Het verband hiertussen is $n=N/N_A$. Daarnaast geldt $R=k_BN_A%$.
 ```
 
 
