@@ -64,7 +64,8 @@ V_molecuul = k_B * T / p          # m^3
 
 ribben = V_molecuul ** (1/3)       # m
 
-print(ribben * 1e9, "nm")          # ≈ 1.6 nm
+print(ribben * 1e9, "nm")          # 
+1.6 nm
 ```
 
 De simulatie die we gaan maken bevat maar twee dimensies. We kunnen het oppervlak per deeltje in deze simulatie daarom kiezen als het zojuist berekende $V_\text{molecuul}^{2/3}$.
@@ -98,7 +99,7 @@ m = 28 * u           # kg (N2)
 
 v = np.sqrt(2 * k_B * T / m)   # m/s 
 
-print(v)                       # ≈ 4.2e2 m/s 
+print(v)                       # 4.2e2 m/s 
 
 
 ```
@@ -110,6 +111,7 @@ In de python cell hieronder staan enkele waarden gegeven. Het aantal deeltjes $N
 
 ```{solution} ex-recap-3
 ### YOUR CODE HERE ###
+???
 ```
 
 ```{exercise} DT
@@ -128,7 +130,7 @@ p = 10e5 # Pa (10 bar)
 V_molecuul = k_B * T / p # m^3
 ribben = V_molecuul ** (1/3) # m
 
-print(ribben * 1e9, 'nm') # ≈ 1.6 nm
+print(ribben * 1e9, 'nm') #  1.6 nm
 ```
 
 ```python
@@ -239,6 +241,9 @@ Leg uit dat d.m.v. onderstaande code de deeltjes allemaal dezelfde snelheid hebb
 ```{solution} ex-recap-5
 Jouw antwoord hier...
 ### YOUR CODE HERE ###
+De horizontale snelheid \(v_x\) wordt willekeurig gekozen tussen \(-V_0\) en \(V_0\). Vervolgens wordt met behulp van de stelling van Pythagoras de verticale snelheid \(v_y\) berekend, zodat de resulterende snelheid altijd gelijk is aan \(V_0\). Hierbij wordt willekeurig bepaald of de verticale snelheid positief of negatief is.
+
+De beginposities van de deeltjes worden willekeurig over het oppervlak van de box verdeeld. Daarbij wordt rekening gehouden met de afmetingen van de deeltjes, zodat ieder deeltje volledig binnen de grenzen van de box valt.
 ```
 
 ```python tags=["NB2_init"] editable=true slideshow={"slide_type": ""}
@@ -265,6 +270,7 @@ Leg uit hoe er in onderstaande code wordt voorkomen dat de botsing tussen twee d
 ```{solution} ex-recap-6
 Jouw antwoord hier...
 ### YOUR CODE HERE ###
+Hierbij wordt ervoor gezorgd dat de index van het tweede deeltje altijd groter is dan die van het eerste deeltje. Op deze manier wordt ieder mogelijk deeltjespaar slechts één keer gecontroleerd en worden dubbele controles voorkomen.
 ```
 
 ```python editable=true slideshow={"slide_type": ""} tags=["NB2_init"]
@@ -373,13 +379,14 @@ create_particles(particles)
 for i in range(100):
     take_time_step(particles)
     # voeg de som van de kinetische energie in deze stap toe aan energy_tot
-    energy_tot.append(sum(0.5 * p.m * np.linalg.norm(p.v)**2 for p in particles))
+    energy_tot.append(np.sum([p.kin_energy for p in particles]))
 
 # plot de figuur van de kinetische energie als functie van de tijd.
 
 
 
 plt.plot(energy_tot)
+plt.plot(np.array(range(100)) * DT, energy_tot)
 plt.xlabel("Tijdstap")
 plt.ylabel("Totale kinetische energie")
 plt.ylim(19.99999999999999,20.00000000000001)
@@ -589,6 +596,7 @@ Voeg voor deze regel goede metadata toe.
 
 ```{solution} ex-brownian-1
 ### YOUR CODE HERE ###
+Er wordt een zwaar, rood deeltje in het midden van de box geplaatst. Het staat stil en komt alleen bij botsingen met andere deeltjes in beperkte mate in beweging.
 ```
 
 
@@ -832,10 +840,15 @@ Plot hieronder het aantal botsingen als functie van de tijd.
 
 ```python
 ### YOUR CODE HERE ###
+bots_tot = np.array([])
+for i in range(len(botsingen)):
+    botsingen_totaal = np.append(bots_tot, np.sum(botsingen[:i+1]))
+    
 plt.figure()
-plt.plot(,botsingen)
-plt.legend()
-
+plt.plot(bots_tot)
+plt.xlabel('Tijdstap')
+plt.ylabel('Aantal botsingen')
+plt.show()
 ```
 
 ```{warning} 🌶 Let op!
