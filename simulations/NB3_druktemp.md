@@ -259,10 +259,9 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 
 ```python tags=["NB3_check_const_temp"]
 # ruimte voor uitwerking
-
 particles = []
 temperatures = np.zeros(100, dtype=float)
-times = np.linspace(1, 100, 100)
+times = np.linspace(1, 100, 100) * T * 1e12 
 
 create_particles(particles)
 for i in range(100):
@@ -273,7 +272,7 @@ for i in range(100):
 
 plt.figure()
 plt.xlabel('Time')
-plt.ylabel('Temperature')
+plt.ylabel('Temperature (K)')
 # plotten van tijd tegen temperatuur
 ### YOUR CODE HERE ###
 plt.plot(times, temperatures)
@@ -417,6 +416,10 @@ Zet je initiële waarden weer terug.
 ```
 <!-- #endregion -->
 
+```python
+
+```
+
 ```python tags=[]
 ### YOUR CODE HERE ###
 import time
@@ -451,6 +454,25 @@ plt.plot(times, pressures, '-r')
 
 plt.show()
 
+particles = []
+pressures = np.zeros(100, dtype=float)
+times = np.linspace(1, 100, 100)
+for i in range(400):
+    vx = np.random.uniform(-V_0, V_0)
+    vy = np.random.choice([-1, 1]) * np.sqrt(V_0**2 - vx**2)        
+    pos = np.random.uniform(-np.sqrt(10)*BOX_SIZE_0/2 + RADIUS, np.sqrt(10)*BOX_SIZE_0/2 - RADIUS, 2)
+    particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
+
+for i in range(100):
+    take_time_step(particles)
+    pressures[i] = pressure
+    times[i] = i
+
+plt.figure()
+plt.xlabel('Time [step]')
+plt.ylabel('Pressure [a.u.]')
+plt.plot(times, pressures, '-r')
+plt.show()
 ```
 
 Een goedkoper alternatief bestaat uit het middelen van de druk over de tijd.
@@ -520,6 +542,7 @@ plt.plot(times, pressures, '-r')
 
 plt.show()
 
+plt.show()
 ```
 
 Met de middeling kun je beter zien wat de gemiddelde waarde voor de druk in dit systeem is. Als dit voor jouw simulatie lastig is kan je de factor `alpha` aanpassen in de functie 'handle_walls`, zodat je over een langere periode het gemiddelde neemt. Hou daarbij wel rekening met de eis in [bovenstaande formule](int_norm)
