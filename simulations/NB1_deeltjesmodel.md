@@ -80,6 +80,7 @@ Maak het tijdsinterval $dt$ groter en vergelijk de afgelegde weg in de tien seco
 
 
 <!-- Jouw antwoord hier  -->
+De afgelegde weg van fietser 1 blijft gelijk, omdat de totale tijd hetzelfde blijft en de afstand lineair toeneemt. Bij fietser 2 wordt de afgelegde weg kleiner als Δt groter wordt, omdat de snelheid toeneemt en de berekening gebruikmaakt van de lagere snelheid uit de vorige stap.
 
 ```python
 %reset -f  #clears memory as we don't need it further down 
@@ -180,6 +181,9 @@ print("Hoe een eigenschap (in dit geval: 'r') van het element van het array erui
 Gegeven bovenstaande particles die je hebt aangemaakt, hoe zien de posities er dan uit van die deeltjes?
 Voorspel en controleer vervolgens met onderstaande code.
 ```
+
+
+y coordinaat is altijd 0 en x zal 0,1,2 of 3 zijn
 
 ```python
 import numpy as np
@@ -339,6 +343,18 @@ De runtime is {eval}`<naam variabele>` korter.
 ```
 
 ```python
+import time
+import numpy as np
+
+start = time.time()
+
+arr = np.array([])
+n = int(1e5)
+
+arr = np.random.rand(n)
+
+end = time.time()
+lengte = end - start
 print(f"De runtime is {lengte:.2f} korter.")
 ```
 
@@ -683,7 +699,7 @@ Herinner wat we in Q1 hebben gedaan bij de basics van een numerieke simulatie...
 ```
 
 ```{solution} ex-deeltjesmodel-6
-Jouw antwoord hier... : naarmate de stip minder hoog is gaat hij sneller wat klopt met E_tot = E_k + E_z dit is behoud van energie.
+Jouw antwoord hier... : geen behoudt van energie waarschijnlijk door een te grote dt
 ```
 
 Een optie om de simulatie te verbeteren is de tijdstap $\Delta t$ kleiner te maken, maar dan hebben we ook meer geduld meer nodig - het aantal berekeningen schaalt met $\frac{1}{\Delta t}$. Een tweede optie is een meer directe oplossing: We weten dat $a = \mathrm{const.}$ en daarom weten we ook de bewegingsvergelijking van het deeltje!
