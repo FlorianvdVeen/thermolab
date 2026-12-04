@@ -1,3 +1,19 @@
+---
+jupyter:
+  jupytext:
+    cell_metadata_filter: tags,-all
+    formats: ipynb,md
+    text_representation:
+      extension: .md
+      format_name: markdown
+      format_version: '1.3'
+      jupytext_version: 1.19.5
+  kernelspec:
+    display_name: Python 3 (ipykernel)
+    language: python
+    name: python3
+---
+
 # NB 3: Druk, temperatuur en energie
 
 ```{warning}
@@ -222,9 +238,11 @@ Schrijf een functie die de temperatuur van het gas in onze simulatie bepaalt:
 
 ```python tags=["NB3_tempfun"]
 def temperature(particles) -> float:
-    temp = 0.0 
+    T = 0.0 
     ### YOUR CODE HERE ###
-    return temp
+    T = np.mean([p.m * np.dot(p.v, p.v) for p in particles])
+
+    return M * V**2 * T / (f * k)
 ```
 
 <!-- #region tags=[] -->
@@ -236,23 +254,35 @@ Gebruik deze functie om een simulatie te maken waarin je de temperatuur als func
 <!-- #endregion -->
 
 ```python tags=["NB3_check_const_temp"]
-# ruimte voor uitwerking
+k = 1.380649e-23
+f = 2         # J/K
+P = 10e5                    # Pa (10 bar, fietsband)
+T_k = 293                     # K
 
+M = 29 * 1.66054e-27                      # kg   
+A = k * T_k / P **(2/3)             # m^2 
+L = np.sqrt(A / (BOX_SIZE_0**2 / N))     # m 
+V = 400                                     # m/s  
+T = L / V
+# ruimte voor uitwerking
 particles = []
 temperatures = np.zeros(100, dtype=float)
-times = np.linspace(1, 100, 100)
+times = np.linspace(1, 100, 100) * T * 1e12 
 
 create_particles(particles)
 for i in range(100):
     take_time_step(particles)
     # vastleggen van temperatuur per tijdstap
     ### YOUR CODE HERE ###
+    temperatures[i] = temperature(particles)
 
 plt.figure()
 plt.xlabel('Time')
-plt.ylabel('Temperature')
+plt.ylabel('Temperature (K)')
 # plotten van tijd tegen temperatuur
 ### YOUR CODE HERE ###
+plt.plot(times,temperatures)
+plt.grid()
 plt.show()
 ```
 
